@@ -18,6 +18,13 @@ export function shippingFrom(session) {
 
 const NAMES = { 'molivite-1-month': '1-Month Supply', 'molivite-3-month': '3-Month Supply', 'molivite-6-month': '6-Month Supply' };
 
+const BOTTLES = { 'molivite-1-month': 1, 'molivite-3-month': 3, 'molivite-6-month': 6 };
+
+/** How many bottles the order holds: bundle size times quantity. */
+export function bottlesIn(session) {
+  return (BOTTLES[session.metadata?.product_id] ?? 1) * (Number(session.metadata?.quantity) || 1);
+}
+
 /** The one line item of a MoLivite order, as Shippo shows it. */
 export function itemFor(session) {
   const id = session.metadata?.product_id ?? 'molivite-1-month';
@@ -57,6 +64,11 @@ export async function sendShippoOrder(session, item = itemFor(session)) {
     ],
     total_price: total,
     currency,
+    // Shippo refuses an order without a weight. This is an ESTIMATE (ounces per
+    // bottle, packed) that the owner corrects in Shippo before buying a label;
+    // set SHIPPO_OZ_PER_BOTTLE in Netlify once the real packed weight is known.
+    weight: String(bottlesIn(session) * (Number(process.env.SHIPPO_OZ_PER_BOTTLE) || 8)),
+    weight_unit: 'oz',
   };
   try {
     const res = await fetch(API, {
