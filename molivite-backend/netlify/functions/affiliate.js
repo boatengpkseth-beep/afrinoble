@@ -72,7 +72,15 @@ export default async (req) => {
       const given = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
       if (!sameSecret(given, expected)) return reply(req, 401, { error: 'unauthorised' });
       // Owner tool: push one paid order to Shippo again and show Shippo's answer.
-      if (body.action === 'shippo-resend') {
+      if (body.action === 'email-resend') {
+      if (!/^cs_(live|test)_\w+$/.test(String(body.session ?? ''))) return reply(req, 400, { error: 'bad-session' });
+      const { stripe } = await import('../lib/http.js');
+      const { sendOrderEmail } = await import('../lib/notify.js');
+      const session = await stripe.checkout.sessions.retrieve(body.session);
+      if (session.payment_status !== 'paid') return reply(req, 400, { error: 'not-paid' });
+      return reply(req, 200, await sendOrderEmail(session, { ok: true }, { retry: true }));
+    }
+    if (body.action === 'shippo-resend') {
         if (!/^cs_(live|test)_\w+$/.test(String(body.session ?? ''))) return reply(req, 400, { error: 'bad-session' });
         const { stripe } = await import('../lib/http.js');
         const { sendShippoOrder } = await import('../lib/shippo.js');

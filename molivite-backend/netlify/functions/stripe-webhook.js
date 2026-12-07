@@ -15,6 +15,7 @@
  */
 import { stripe, requireEnv, json } from '../lib/http.js';
 import { createShippoOrder } from '../lib/shippo.js';
+import { notifyOwner } from '../lib/notify.js';
 import { recordSale } from '../lib/affiliates.js';
 
 const SIGNING_SECRET = requireEnv('STRIPE_WEBHOOK_SECRET');
@@ -111,5 +112,7 @@ async function fulfil(session) {
   // address, ready for a label. Nothing is purchased automatically.
   // order_number = session.id, so a redelivered event is rejected by Shippo
   // as a duplicate rather than creating a second order.
-  await createShippoOrder(session);
+  const shippoId = await createShippoOrder(session);
+  // Email the owner either way, saying whether the order reached Shippo.
+  await notifyOwner(session, shippoId ? { ok: true } : { ok: false, reason: 'see function log' });
 }

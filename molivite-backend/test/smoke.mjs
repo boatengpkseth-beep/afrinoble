@@ -44,4 +44,23 @@ const bad = await webhook({ httpMethod: 'POST', headers: { 'stripe-signature': '
 assert.equal(bad.statusCode, 400);
 assert.deepEqual(JSON.parse(bad.body), { error: 'invalid-signature' });
 
+// Owner order email: built from the session, escaped, and silent without a key.
+{
+  const { orderEmail, sendOrderEmail } = await import('../netlify/lib/notify.js');
+  const s = {
+    id: 'cs_test_abc', amount_total: 3499, currency: 'usd',
+    metadata: { product_id: 'molivite-3-month', quantity: '2' },
+    customer_details: { email: 'buyer@example.com', name: 'A <b>Buyer' },
+    shipping_details: { name: 'A <b>Buyer', address: { line1: '1 Main St', city: 'Town', state: 'NY', postal_code: '10001', country: 'US' } },
+  };
+  const m = orderEmail(s, { ok: true });
+  assert.match(m.subject, /3-Month Supply/);
+  assert.match(m.text, /6 bottles/);
+  assert.match(m.text, /1 Main St\nTown, NY, 10001\nUS/);
+  assert.ok(!m.html.includes('<b>Buyer'), 'html must be escaped');
+  assert.match(orderEmail(s, { ok: false, reason: 'shippo-rejected' }).text, /did NOT reach Shippo/);
+  process.env.RESEND_API_KEY = '';
+  assert.deepEqual(await sendOrderEmail(s), { ok: false, reason: 'no-key' });
+}
+
 console.log('smoke: all checks passed');
