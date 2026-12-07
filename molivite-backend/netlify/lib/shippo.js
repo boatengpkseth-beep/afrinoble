@@ -64,10 +64,10 @@ export async function sendShippoOrder(session, item = itemFor(session)) {
     ],
     total_price: total,
     currency,
-    // Shippo refuses an order without a weight. This is an ESTIMATE (ounces per
-    // bottle, packed) that the owner corrects in Shippo before buying a label;
-    // set SHIPPO_OZ_PER_BOTTLE in Netlify once the real packed weight is known.
-    weight: String(bottlesIn(session) * (Number(process.env.SHIPPO_OZ_PER_BOTTLE) || 8)),
+    // Shippo refuses an order without a weight. 5.4 oz per bottle is the owner's figure (2026-12-07;
+    // the box is not included, so the weight is checked in Shippo before buying a label);
+    // SHIPPO_OZ_PER_BOTTLE in Netlify overrides it.
+    weight: String(bottlesIn(session) * (Number(process.env.SHIPPO_OZ_PER_BOTTLE) || 5.4)),
     weight_unit: 'oz',
   };
   try {
